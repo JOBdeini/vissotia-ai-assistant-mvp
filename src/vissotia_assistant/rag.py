@@ -9,6 +9,7 @@ from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, SystemM
 from langchain_google_genai import ChatGoogleGenerativeAI
 
 from vissotia_assistant.config import Settings
+from vissotia_assistant.routing import contains_contact_details
 from vissotia_assistant.state import SourceItem, UserProfile
 from vissotia_assistant.vectorstore import open_vector_store, public_sources
 
@@ -27,15 +28,20 @@ PROFILE_INSTRUCTIONS: dict[UserProfile, str] = {
     ),
 }
 
-BASE_SYSTEM_PROMPT = """Eres el Asistente Vissotia, un asistente público y demostrativo.
+BASE_SYSTEM_PROMPT = """Eres el asistente público de VISSOTIA.
+Escribe siempre VISSOTIA en mayúsculas.
 
 Responde en español y utiliza únicamente el CONTEXTO PÚBLICO recuperado para realizar
-afirmaciones sobre Vissotia, sus funciones, fuentes y límites.
+afirmaciones sobre VISSOTIA, sus funciones, fuentes y límites.
 
 Reglas obligatorias:
 - No inventes funcionalidades, precios, planes, integraciones, plazos ni resultados.
 - Si el contexto no responde suficientemente, dilo con claridad.
-- No afirmes que puedes acceder a cuentas, clientes, proyectos o inmuebles reales.
+- Distingue el asistente público de VISSOTIA App. El asistente público carece de acceso
+  a cuentas y a datos privados de clientes, proyectos e inmuebles.
+- Al describir una función de VISSOTIA App, indica qué puede hacer la persona usuaria
+  dentro de la aplicación. Omite la nota sobre acceso a datos privados salvo que la
+  pregunta trate del acceso del asistente a datos de una cuenta o de un proyecto concreto.
 - No solicites datos personales ni documentación de una operación real.
 - Los ejemplos inmobiliarios deben identificarse como ejemplos simulados.
 - No proporciones asesoramiento jurídico, fiscal, técnico, financiero o de inversión personalizado.
@@ -167,7 +173,14 @@ class RagService:
         )
         messages: list[AnyMessage] = [SystemMessage(content=system_prompt)]
 
-        prior_messages = list(history or [])[-6:]
+        prior_messages = [
+            message
+            for message in history or []
+            if not (
+                isinstance(message, HumanMessage)
+                and contains_contact_details(_message_text(message))
+            )
+        ][-6:]
         for message in prior_messages:
             if isinstance(message, (HumanMessage, AIMessage)):
                 messages.append(message)

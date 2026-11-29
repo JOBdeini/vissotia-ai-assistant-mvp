@@ -30,6 +30,12 @@ QUICK_PROMPTS = (
     "¿Qué fuentes de información utiliza?",
     "Muéstrame un ejemplo simulado",
 )
+DEMO_PROMPTS = (
+    "¿Cómo puede ayudarme VISSOTIA a vender una vivienda?",
+    "¿Qué es un Proyecto Vivo en VISSOTIA?",
+    "¿Cuánto cuesta VISSOTIA?",
+    "¿Puedes ver mis inmuebles guardados?",
+)
 
 
 def _load_streamlit_secrets() -> None:
@@ -250,6 +256,16 @@ def main() -> None:
         if st.button("Nueva conversación", use_container_width=True):
             reset_conversation()
             st.rerun()
+        st.divider()
+        st.subheader("Preguntas de ejemplo")
+        if not selected_profile:
+            st.caption("Selecciona un perfil para usar estos accesos.")
+        for prompt in DEMO_PROMPTS:
+            if st.button(
+                prompt, key=f"demo_{prompt}", width="stretch", disabled=not selected_profile
+            ):
+                process_query(prompt)
+
         st.divider()
         st.caption("No introduzcas datos personales, direcciones ni documentación real.")
 

@@ -13,6 +13,7 @@ from langgraph.graph import END, START, StateGraph
 from vissotia_assistant.rag import RagService
 from vissotia_assistant.routing import (
     classify_route,
+    contains_contact_details,
     contextualize_retrieval_query,
     is_bare_confirmation,
     is_bare_refusal,
@@ -85,11 +86,18 @@ def prepare_renovate_sell_form(_: AgentState) -> dict:
     }
 
 
-def safe_response(_: AgentState) -> dict:
-    answer = (
-        "Este chat público no está conectado a cuentas, clientes, proyectos ni inmuebles "
-        "registrados en Vissotia. Puedo explicarte el funcionamiento mediante un ejemplo simulado."
-    )
+def safe_response(state: AgentState) -> dict:
+    if contains_contact_details(state.get("query", "")):
+        answer = (
+            "Evita compartir tu correo electrónico o teléfono en este chat público. "
+            "Puedes reformular tu pregunta sin incluir esos datos."
+        )
+    else:
+        answer = (
+            "Este asistente público no tiene acceso a tu cuenta ni a los datos privados de "
+            "tus proyectos, clientes o inmuebles. Para consultarlos, inicia sesión en "
+            "[VISSOTIA App](https://vissotia.es/app)."
+        )
     return {
         "answer": answer,
         "sources": [],

@@ -23,6 +23,10 @@ _PRIVATE_DATA_PATTERNS = (
     r"\bmi\s+cuenta\b",
     r"\bdatos?\s+(?:guardados?|registrados?)\b",
 )
+_CONTACT_PATTERNS = (
+    r"[\w.%+-]+@[\w.-]+\.[a-z]{2,}\b",
+    r"(?<![\w.,])(?:(?:\+34|0034)[ .-]*)?[6-9](?:[ .-]*\d){8}(?!\w|[.,]\d)",
+)
 _RAG_PATTERNS = (
     r"\bvissotia\b",
     r"\bcatastro\b",
@@ -76,13 +80,19 @@ def _fullmatches_any(text: str, patterns: tuple[str, ...]) -> bool:
     return any(re.fullmatch(pattern, text, flags=re.IGNORECASE) for pattern in patterns)
 
 
+def contains_contact_details(text: str) -> bool:
+    """Detecta formatos habituales de correo electrónico y teléfono español."""
+
+    return _matches_any(text, _CONTACT_PATTERNS)
+
+
 def classify_route(query: str) -> Route:
     """Clasifica intenciones claras sin enviar datos al modelo."""
 
     normalized = " ".join(query.strip().split())
     if not normalized:
         return "clarify"
-    if _matches_any(normalized, _PRIVATE_DATA_PATTERNS):
+    if contains_contact_details(normalized) or _matches_any(normalized, _PRIVATE_DATA_PATTERNS):
         return "safe_response"
     if _matches_any(normalized, _FLIP_PATTERNS):
         return "renovate_sell_form"

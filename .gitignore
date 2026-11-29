@@ -17,7 +17,6 @@ data/chroma/
 artifacts/
 logs/
 output/
-.codex-docx-build/
 
 # Notebooks
 .ipynb_checkpoints/
