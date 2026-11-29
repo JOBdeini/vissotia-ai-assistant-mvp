@@ -29,8 +29,9 @@ def validate_input(state: AgentState) -> dict:
             "route": "clarify",
             "safety_reason": "missing_profile",
             "query": query,
+            "follow_up_questions": [],
         }
-    return {"query": query}
+    return {"query": query, "follow_up_questions": []}
 
 
 def route_request(state: AgentState) -> dict:
@@ -142,6 +143,7 @@ def make_rag_node(rag_service: RagService | None):
         )
         return {
             "answer": result.text,
+            "follow_up_questions": result.follow_up_questions,
             "sources": result.sources,
             "retrieved_docs": result.retrieved_docs,
             "ui_action": None,

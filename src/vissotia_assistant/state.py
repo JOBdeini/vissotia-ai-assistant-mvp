@@ -33,6 +33,7 @@ class AgentState(TypedDict, total=False):
     route: Route
     retrieved_docs: list[dict]
     answer: str
+    follow_up_questions: list[str]
     sources: list[SourceItem]
     ui_action: str | None
     safety_reason: str | None

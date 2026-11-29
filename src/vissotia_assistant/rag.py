@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from langchain_core.documents import Document
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, SystemMessage
 from langchain_google_genai import ChatGoogleGenerativeAI
+from pydantic import BaseModel, Field, field_validator
 
 from vissotia_assistant.config import Settings
 from vissotia_assistant.routing import contains_contact_details
@@ -47,7 +48,11 @@ Reglas obligatorias:
 - No proporciones asesoramiento jurídico, fiscal, técnico, financiero o de inversión personalizado.
 - No incluyas una bibliografía dentro del texto: la interfaz mostrará las fuentes por separado.
 - No menciones IDs, puntuaciones, rutas locales, embeddings ni detalles internos del RAG.
-- Responde primero a la pregunta y, solo si aporta valor, termina con una sugerencia breve.
+- Responde directamente. La interfaz presenta las preguntas de seguimiento por separado.
+- Si la respuesta se apoya en el contexto público, propone dos o tres preguntas de
+  seguimiento en follow_up_questions. Escríbelas como preguntas completas y breves que
+  haría el usuario. Deben aportar algo nuevo y encajar con el perfil.
+- Devuelve una lista vacía si el contexto es insuficiente para sugerir otra pregunta.
 - El perfil ya está seleccionado: adapta toda la respuesta a ese perfil, no vuelvas a
   preguntarlo y no sugieras recorridos ni opciones destinados a otro perfil.
 - Si la consulta es una continuación breve, utiliza el historial y continúa directamente.
@@ -68,6 +73,30 @@ class RagAnswer:
     text: str
     sources: list[SourceItem]
     retrieved_docs: list[dict]
+    follow_up_questions: list[str] = field(default_factory=list)
+
+
+class GeneratedReply(BaseModel):
+    answer: str = Field(description="Respuesta directa en español, sin preguntas de seguimiento.")
+    follow_up_questions: list[str] = Field(
+        description="Hasta tres preguntas breves en español para ampliar la respuesta."
+    )
+
+    @field_validator("follow_up_questions")
+    @classmethod
+    def clean_questions(cls, candidates: list[str]) -> list[str]:
+        questions: list[str] = []
+        for candidate in candidates:
+            question = candidate.strip()
+            if (
+                question.startswith("¿")
+                and question.endswith("?")
+                and len(question) <= 130
+                and not contains_contact_details(question)
+                and question not in questions
+            ):
+                questions.append(question)
+        return questions[:3]
 
 
 def _message_text(message: AnyMessage) -> str:
@@ -109,7 +138,7 @@ class RagService:
             api_key=settings.require_api_key(),
             temperature=0,
             max_retries=2,
-        )
+        ).with_structured_output(GeneratedReply, method="json_schema")
         self.relevance_threshold = relevance_threshold
 
     def retrieve(self, query: str) -> list[tuple[Document, float]]:
@@ -190,12 +219,15 @@ class RagService:
             messages.append(HumanMessage(content=query))
 
         response = self.model.invoke(messages)
-        text = _message_text(response).strip()
+        text = response.answer.strip()
+        follow_up_questions = response.follow_up_questions
         if not text:
             text = "No he podido generar una respuesta. Inténtalo de nuevo en unos instantes."
+            follow_up_questions = []
 
         return RagAnswer(
             text=text,
             sources=public_sources(documents),
             retrieved_docs=retrieved_docs,
+            follow_up_questions=follow_up_questions,
         )

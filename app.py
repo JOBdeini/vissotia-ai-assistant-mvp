@@ -83,9 +83,20 @@ def format_percentage(value: Decimal) -> str:
     return f"{value:.2f} %".replace(".", ",")
 
 
-def append_message(role: str, content: str, sources: list[dict] | None = None) -> None:
+def append_message(
+    role: str,
+    content: str,
+    sources: list[dict] | None = None,
+    *,
+    follow_up_questions: list[str] | None = None,
+) -> None:
     st.session_state.chat_history.append(
-        {"role": role, "content": content, "sources": sources or []}
+        {
+            "role": role,
+            "content": content,
+            "sources": sources or [],
+            "follow_up_questions": follow_up_questions or [],
+        }
     )
 
 
@@ -109,12 +120,18 @@ def process_query(query: str) -> None:
         )
         return
 
-    append_message("assistant", result.get("answer", ""), result.get("sources", []))
+    append_message(
+        "assistant",
+        result.get("answer", ""),
+        result.get("sources", []),
+        follow_up_questions=result.get("follow_up_questions"),
+    )
     st.session_state.active_form = result.get("ui_action")
 
 
 def render_history() -> None:
-    for message in st.session_state.chat_history:
+    history = st.session_state.chat_history
+    for index, message in enumerate(history):
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
             if message["sources"]:
@@ -128,6 +145,13 @@ def render_history() -> None:
                             st.markdown(f"- [{label}]({url})")
                         else:
                             st.markdown(f"- {label} · Ejemplo simulado")
+            questions = message.get("follow_up_questions", [])
+            if index == len(history) - 1 and questions:
+                st.caption("¿Quieres saber…?")
+                for position, question in enumerate(questions):
+                    if st.button(question, key=f"follow_up_{index}_{position}", width="stretch"):
+                        process_query(question)
+                        st.rerun()
 
 
 def render_rental_form() -> None:

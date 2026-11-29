@@ -6,7 +6,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 
 from vissotia_assistant.config import Settings
 from vissotia_assistant.graph import build_graph
-from vissotia_assistant.rag import RagService
+from vissotia_assistant.rag import GeneratedReply, RagService
 
 
 def test_graph_routes_to_rental_form() -> None:
@@ -47,7 +47,11 @@ def test_graph_keeps_contact_details_out_of_rag(
 ) -> None:
     namespace = "vissotia_assistant.rag."
     model = Mock()
-    model.invoke.return_value = AIMessage(content="Información pública")
+    model.with_structured_output.return_value = model
+    model.invoke.return_value = GeneratedReply(
+        answer="Información pública",
+        follow_up_questions=["¿Qué información reúne un Proyecto Vivo?"],
+    )
     store = Mock()
     document = Document(page_content="Información pública sobre proyectos.")
     store.similarity_search_with_relevance_scores.return_value = [(document, 0.9)]
@@ -75,6 +79,7 @@ def test_graph_keeps_contact_details_out_of_rag(
     result = graph.invoke({"messages": [HumanMessage(content=query)], "query": query}, config)
 
     assert result["route"] == "rag"
+    assert result["follow_up_questions"] == ["¿Qué información reúne un Proyecto Vivo?"]
     store.similarity_search_with_relevance_scores.assert_called_once()
     model.invoke.assert_called_once()
     generated_messages = model.invoke.call_args.args[0]
