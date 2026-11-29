@@ -1,8 +1,8 @@
-# Asistente Vissotia
+# Asistente VISSOTIA
 
-![Asistente Qué es Vissotia: explicación para vender inmuebles con Gemini, RAG, LangGraph y Streamlit](docs/assets/github-social-preview.png)
+![Asistente Qué es VISSOTIA: explicación para vender inmuebles con Gemini, RAG, LangGraph y Streamlit](docs/assets/github-social-preview.png)
 
-MVP académico de un asistente público sobre Vissotia construido con Google Gemini, RAG,
+MVP académico de un asistente público sobre VISSOTIA construido con Google Gemini, RAG,
 ChromaDB, LangGraph y Streamlit.
 
 El proyecto demuestra un pipeline completo de IA generativa: prepara una base documental
@@ -13,23 +13,23 @@ mantiene memoria temporal dentro de cada conversación.
 
 El desarrollo funcional del MVP está completado y validado:
 
-- 9 documentos públicos aprobados;
-- 123 fragmentos indexados en ChromaDB;
+- 10 documentos en el corpus público, incluido «Desarrollo de VISSOTIA (2026)»;
+- 131 fragmentos en el índice ChromaDB de la demo;
 - Gemini como LLM y modelo de embeddings;
 - agente explícito en LangGraph con memoria temporal;
-- interfaz Streamlit con tres perfiles;
+- interfaz Streamlit con tres perfiles, preguntas de ejemplo y sugerencias de seguimiento;
 - dos herramientas deterministas de simulación;
 - notebook académico ejecutado de principio a fin;
-- 50 pruebas automatizadas superadas;
+- 53 pruebas automatizadas superadas;
 - análisis estático sin errores.
 
 El despliegue público en Streamlit Community Cloud se mantiene como una fase opcional posterior.
 
 ## Dominio y propósito
 
-El Asistente Vissotia explica, mediante información pública:
+El Asistente VISSOTIA explica, mediante información pública:
 
-- qué es Vissotia y qué problema ayuda a resolver;
+- qué es VISSOTIA y qué problema ayuda a resolver;
 - sus funcionalidades y beneficios comunicables;
 - cómo conecta información, contexto, estrategia, contenidos y seguimiento;
 - qué aportan fuentes como Catastro, INE, servicios de lugares y referencias del euríbor;
@@ -48,7 +48,7 @@ El perfil modifica el lenguaje y el nivel de detalle, pero no los hechos recuper
 
 El asistente puede:
 
-- responder preguntas públicas sobre Vissotia mediante RAG;
+- responder preguntas públicas sobre VISSOTIA mediante RAG;
 - mostrar las fuentes utilizadas;
 - mantener el contexto durante la sesión;
 - explicar procesos paso a paso;
@@ -58,7 +58,7 @@ El asistente puede:
 El asistente no puede:
 
 - acceder a cuentas, clientes, proyectos o inmuebles reales;
-- consultar bases de datos privadas de Vissotia;
+- consultar bases de datos privadas de VISSOTIA;
 - solicitar direcciones, referencias catastrales, documentos o datos personales;
 - consultar Catastro, INE, Google Places o datos financieros en tiempo real;
 - inventar precios, planes, integraciones o funcionalidades;
@@ -91,7 +91,7 @@ LangGraph: validación y enrutamiento
         ├── aclaración conversacional
         └── herramienta determinista
         ↓
-respuesta + fuentes + memoria temporal
+respuesta + fuentes + preguntas de seguimiento + memoria temporal
 ```
 
 ## Stack tecnológico
@@ -145,7 +145,16 @@ mantiene versiones fijadas para instalaciones basadas en `pip` y futuros desplie
 
 ## Construcción del corpus y del índice
 
-La primera ejecución requiere una clave de Gemini válida:
+La primera ejecución requiere una clave de Gemini válida. Para preparar el índice de la
+demo, configura `CHROMA_DIRECTORY` en `.env`. La prueba de recuperación y Streamlit
+usan esa misma configuración:
+
+```dotenv
+CHROMA_DIRECTORY=data/chroma/2026-11-29-vissotia
+```
+
+Si el índice ya está disponible en esa ruta, pasa directamente a la ejecución de
+Streamlit. Si necesitas construirlo:
 
 ```bash
 uv run python scripts/build_corpus.py
@@ -161,9 +170,10 @@ python scripts/build_index.py
 python scripts/test_retrieval.py
 ```
 
-El índice se guarda en `data/chroma/` y está excluido de Git. `build_index.py` se detiene si ya
-existe un índice para evitar mezclar espacios vectoriales. Para reconstruirlo, conserva primero
-una copia de seguridad de `data/chroma/` y ejecuta de nuevo los comandos anteriores.
+Los índices locales de `data/chroma/` están excluidos de Git. Si cambias el corpus, el
+modelo de embeddings o su dimensión, selecciona una carpeta nueva y vacía en
+`CHROMA_DIRECTORY` antes de reconstruir el índice. Usa el mismo modelo de
+embeddings y la misma dimensión al indexar y al consultar.
 
 ## Notebook académico
 
@@ -207,25 +217,36 @@ La aplicación estará normalmente disponible en:
 http://localhost:8501
 ```
 
-Para detenerla, pulsa `Ctrl + C` en el terminal donde se está ejecutando.
+Si trabajas con el entorno virtual de `pip` activado, ejecuta `python -m streamlit run app.py`.
+Para detener Streamlit, pulsa `Ctrl+C` en su terminal.
+
+Selecciona un perfil y pulsa una de las **Preguntas de ejemplo** en la barra lateral.
+Prueba «¿Qué es un Proyecto Vivo en VISSOTIA?» y «¿Cuánto cuesta VISSOTIA?». La
+respuesta de precios presenta los importes como propuesta comercial inicial.
+
+Debajo de la última respuesta, **¿Quieres saber…?** muestra hasta tres preguntas de
+seguimiento formuladas por Gemini a partir del contexto público recuperado. Cada botón envía
+la pregunta en la misma conversación con el perfil seleccionado. La sección aparece cuando
+hay sugerencias pertinentes. Las consultas sobre cuentas privadas se resuelven en LangGraph
+con un enlace a VISSOTIA App.
 
 ## System prompt y justificación
 
 El system prompt se encuentra en `src/vissotia_assistant/rag.py`. Se ha diseñado para:
 
-1. limitar las afirmaciones sobre Vissotia al contexto público recuperado;
+1. limitar las afirmaciones sobre VISSOTIA al contexto público recuperado;
 2. impedir la invención de precios, planes, integraciones, plazos o resultados;
 3. declarar de forma transparente cuándo la información es insuficiente;
 4. bloquear el acceso o la solicitud de información privada;
 5. identificar los casos inmobiliarios como ejemplos simulados;
 6. mantener separados respuesta y listado de fuentes;
 7. adaptar el lenguaje al perfil seleccionado;
-8. conservar coherencia en preguntas de seguimiento;
+8. formular preguntas de seguimiento relacionadas y adecuadas al perfil;
 9. evitar repetir presentaciones y advertencias sin necesidad.
 
-Gemini se configura con `temperature=0` para reducir la variabilidad en respuestas documentales.
-La generación recibe los fragmentos recuperados dentro de un bloque delimitado de contexto y no
-debe utilizar conocimiento general para completar afirmaciones no documentadas sobre Vissotia.
+Gemini recibe los fragmentos recuperados en un bloque de contexto y devuelve la respuesta y
+las sugerencias en campos separados. Las afirmaciones sobre VISSOTIA se apoyan en la
+documentación recuperada.
 
 ## Memoria conversacional
 
@@ -267,7 +288,7 @@ Las pruebas cubren:
 - enrutamiento;
 - memoria y respuestas breves con o sin contexto;
 - límites de acceso a información privada;
-- selección de fuentes;
+- selección de fuentes y validación de las preguntas sugeridas;
 - cálculos y validación de entradas.
 
 ## Estructura del repositorio
